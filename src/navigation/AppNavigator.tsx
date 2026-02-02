@@ -1,5 +1,7 @@
 /**
  * AppNavigator - Main navigation structure
+ *
+ * Shows OnboardingScreen for first-time users, then MainTabs + Practice/RangeCheck.
  */
 
 import React from 'react';
@@ -10,18 +12,24 @@ import { Text, View } from 'react-native';
 
 import {
   HomeScreen,
+  OnboardingScreen,
   PracticeScreen,
   ProgressScreen,
   SettingsScreen,
 } from '../screens';
+import { useSessionStore, selectHasCompletedOnboarding } from '../stores';
 
 // Stack param list
 export type RootStackParamList = {
+  Onboarding: undefined;
   MainTabs: undefined;
   Practice: {
     exerciseId?: string;
     warmupId?: string;
     category?: string;
+  };
+  RangeCheck: {
+    isInitial?: boolean;
   };
 };
 
@@ -82,7 +90,19 @@ function MainTabs() {
   );
 }
 
+// Placeholder for RangeCheck screen (to be implemented)
+function RangeCheckScreen() {
+  return (
+    <View style={{ flex: 1, backgroundColor: '#111827', justifyContent: 'center', alignItems: 'center' }}>
+      <Text style={{ color: '#F9FAFB', fontSize: 24 }}>Range Check</Text>
+      <Text style={{ color: '#9CA3AF', fontSize: 16, marginTop: 8 }}>Coming soon...</Text>
+    </View>
+  );
+}
+
 export function AppNavigator() {
+  const hasCompletedOnboarding = useSessionStore(selectHasCompletedOnboarding);
+
   return (
     <NavigationContainer>
       <Stack.Navigator
@@ -90,13 +110,30 @@ export function AppNavigator() {
           headerShown: false,
           contentStyle: { backgroundColor: '#111827' },
         }}
+        initialRouteName={hasCompletedOnboarding ? 'MainTabs' : 'Onboarding'}
       >
+        {!hasCompletedOnboarding && (
+          <Stack.Screen
+            name="Onboarding"
+            component={OnboardingScreen}
+            options={{
+              animationTypeForReplace: 'push',
+            }}
+          />
+        )}
         <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen
           name="Practice"
           component={PracticeScreen}
           options={{
             presentation: 'modal',
+          }}
+        />
+        <Stack.Screen
+          name="RangeCheck"
+          component={RangeCheckScreen}
+          options={{
+            presentation: 'fullScreenModal',
           }}
         />
       </Stack.Navigator>

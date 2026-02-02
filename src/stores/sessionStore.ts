@@ -32,6 +32,7 @@ interface SessionState {
   resetSettings: () => void;
 
   // Actions - Onboarding
+  setUserProfile: (name: string, goal: 'accuracy' | 'range' | 'daily_practice') => void;
   completeOnboarding: () => void;
 }
 
@@ -155,6 +156,19 @@ export const useSessionStore = create<SessionState>()(
       },
 
       // Onboarding
+      setUserProfile: (
+        name: string,
+        goal: 'accuracy' | 'range' | 'daily_practice'
+      ) => {
+        set((state) => ({
+          settings: {
+            ...state.settings,
+            userName: name,
+            userGoal: goal,
+          },
+        }));
+      },
+
       completeOnboarding: () => {
         set((state) => ({
           settings: {
