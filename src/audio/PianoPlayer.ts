@@ -1,16 +1,17 @@
 /**
- * PianoPlayer - Piano Note Playback
+ * PianoPlayer - Real Piano Note Playback
  *
- * Plays piano reference tones for exercises.
- * Uses preloaded sounds for instant playback.
+ * Plays piano reference tones using preloaded audio samples.
+ * Uses expo-av with onPlaybackStatusUpdate for reliable completion detection.
+ *
+ * CRITICAL: Uses proper playback status callbacks instead of setTimeout.
+ * This ensures accurate timing for exercise sequences.
  */
 
 import { Audio, AVPlaybackStatus } from 'expo-av';
 import { PlaybackResult, PianoNote } from '../types';
-import { noteNameToMidi, midiToFrequency } from '../core/pitch';
-
-// Piano note assets would be loaded here
-// For now, we'll use a synthesized approach or asset mapping
+import { noteNameToMidi, midiToFrequency, midiToNoteName } from '../core/pitch';
+import { pianoSamples, PIANO_SAMPLE_RANGE, hasPianoSample } from '../utils/pianoSamples';
 
 export interface PianoPlayerOptions {
   volume?: number;
@@ -22,11 +23,15 @@ const DEFAULT_OPTIONS: PianoPlayerOptions = {
 
 /**
  * PianoPlayer class for playing reference tones
+ *
+ * Uses real piano samples for authentic sound.
+ * Properly handles playback completion via status callbacks.
  */
 export class PianoPlayer {
   private volume: number;
   private currentSound: Audio.Sound | null = null;
   private isPlaying = false;
+  private loadedSounds: Map<string, Audio.Sound> = new Map();
 
   constructor(options: PianoPlayerOptions = {}) {
     const opts = { ...DEFAULT_OPTIONS, ...options };
@@ -40,10 +45,24 @@ export class PianoPlayer {
    * @returns Promise that resolves when playback completes
    */
   async playNote(note: string): Promise<PlaybackResult> {
-    const midi = noteNameToMidi(note);
-    const frequency = midiToFrequency(midi);
+    // Stop any currently playing sound
+    await this.stop();
 
-    return this.playFrequency(frequency);
+    // Check if we have a sample for this note
+    if (!hasPianoSample(note)) {
+      // Try to find the nearest available sample
+      const nearestNote = this.findNearestSample(note);
+      if (nearestNote) {
+        return this.playSample(nearestNote);
+      }
+      return {
+        success: false,
+        duration: 0,
+        error: `No piano sample available for note: ${note}`,
+      };
+    }
+
+    return this.playSample(note);
   }
 
   /**
@@ -53,48 +72,137 @@ export class PianoPlayer {
    * @returns Promise that resolves when playback completes
    */
   async playMidi(midi: number): Promise<PlaybackResult> {
-    const frequency = midiToFrequency(midi);
-    return this.playFrequency(frequency);
+    const note = midiToNoteName(midi);
+    return this.playNote(note);
   }
 
   /**
    * Play a tone at a specific frequency
    *
-   * Note: This is a placeholder implementation.
-   * In production, you'd use preloaded piano samples mapped to MIDI notes,
-   * or an audio synthesis library.
+   * Finds the nearest piano sample to the given frequency.
    *
    * @param frequency - Frequency in Hz
    * @returns Promise that resolves when playback completes
    */
   async playFrequency(frequency: number): Promise<PlaybackResult> {
-    // Stop any currently playing sound
-    await this.stop();
+    // Convert frequency to MIDI and then to note name
+    const midi = Math.round(69 + 12 * Math.log2(frequency / 440));
+    return this.playMidi(midi);
+  }
 
-    // In a real implementation, you would:
-    // 1. Map frequency to nearest piano sample
-    // 2. Load and play that sample
-    // 3. Or use Web Audio API for synthesis
+  /**
+   * Play a piano sample by note name
+   *
+   * Uses onPlaybackStatusUpdate for proper completion detection.
+   */
+  private async playSample(note: string): Promise<PlaybackResult> {
+    const sampleAsset = pianoSamples[note];
+    if (!sampleAsset) {
+      return {
+        success: false,
+        duration: 0,
+        error: `Sample not found for note: ${note}`,
+      };
+    }
 
-    // For now, return a mock result
-    // The actual implementation would depend on having piano sample assets
-    return new Promise((resolve) => {
+    try {
+      // Create and load the sound
+      const { sound } = await Audio.Sound.createAsync(sampleAsset, {
+        volume: this.volume,
+        shouldPlay: false,
+      });
+
+      this.currentSound = sound;
       this.isPlaying = true;
 
-      // Simulate playback duration (typical piano note)
-      const duration = 1500; // 1.5 seconds
+      return new Promise((resolve) => {
+        let duration = 0;
 
-      setTimeout(() => {
-        this.isPlaying = false;
-        resolve({ success: true, duration });
-      }, duration);
-    });
+        sound.setOnPlaybackStatusUpdate((status: AVPlaybackStatus) => {
+          if (!status.isLoaded) {
+            // Handle unloaded state (error or unloading)
+            if ('error' in status && status.error) {
+              this.cleanup(sound);
+              resolve({ success: false, duration: 0, error: status.error });
+            }
+            return;
+          }
+
+          // Track position for duration
+          duration = status.positionMillis;
+
+          // Check for completion
+          if (status.didJustFinish) {
+            this.cleanup(sound);
+            resolve({ success: true, duration });
+          }
+        });
+
+        // Start playback
+        sound.playAsync().catch((error) => {
+          this.cleanup(sound);
+          resolve({ success: false, duration: 0, error: String(error) });
+        });
+      });
+    } catch (error) {
+      this.isPlaying = false;
+      return {
+        success: false,
+        duration: 0,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+
+  /**
+   * Find the nearest available sample for a note outside our range
+   */
+  private findNearestSample(note: string): string | null {
+    const midi = noteNameToMidi(note);
+
+    // Clamp to available range
+    if (midi < PIANO_SAMPLE_RANGE.lowestMidi) {
+      // Transpose up to the available range
+      const octavesUp = Math.ceil(
+        (PIANO_SAMPLE_RANGE.lowestMidi - midi) / 12
+      );
+      const transposedMidi = midi + octavesUp * 12;
+      const transposedNote = midiToNoteName(transposedMidi);
+      if (hasPianoSample(transposedNote)) {
+        return transposedNote;
+      }
+    } else if (midi > PIANO_SAMPLE_RANGE.highestMidi) {
+      // Transpose down to the available range
+      const octavesDown = Math.ceil(
+        (midi - PIANO_SAMPLE_RANGE.highestMidi) / 12
+      );
+      const transposedMidi = midi - octavesDown * 12;
+      const transposedNote = midiToNoteName(transposedMidi);
+      if (hasPianoSample(transposedNote)) {
+        return transposedNote;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Clean up a sound instance
+   */
+  private cleanup(sound: Audio.Sound): void {
+    sound.setOnPlaybackStatusUpdate(null);
+    sound.unloadAsync().catch(() => {});
+    if (this.currentSound === sound) {
+      this.currentSound = null;
+      this.isPlaying = false;
+    }
   }
 
   /**
    * Play multiple notes in sequence
    *
    * @param notes - Array of note names or PianoNote objects
+   * @param delayBetween - Milliseconds to wait between notes
    * @returns Promise that resolves when all notes have played
    */
   async playSequence(
@@ -154,6 +262,18 @@ export class PianoPlayer {
    */
   getIsPlaying(): boolean {
     return this.isPlaying;
+  }
+
+  /**
+   * Clean up all resources
+   */
+  async dispose(): Promise<void> {
+    await this.stop();
+    // Clear any cached sounds
+    for (const sound of this.loadedSounds.values()) {
+      await sound.unloadAsync().catch(() => {});
+    }
+    this.loadedSounds.clear();
   }
 
   /**
