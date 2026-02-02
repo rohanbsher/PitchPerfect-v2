@@ -7,13 +7,20 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "plugins": [
+      "./native-modules/withPitchDetector.js"
+    ],
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.rohanbsher.PitchPerfect-v2",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "PitchPerfect needs access to your microphone to detect your singing pitch in real-time."
+      }
     },
     "android": {
       "adaptiveIcon": {
