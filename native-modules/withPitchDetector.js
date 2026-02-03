@@ -64,11 +64,27 @@ function withPitchDetector(config) {
   // Add files to Xcode project
   config = withXcodeProject(config, (config) => {
     const xcodeProject = config.modResults;
-    const targetName = xcodeProject.getFirstTarget().firstTarget.name;
-    const groupName = targetName;
+    const target = xcodeProject.getFirstTarget();
+    const targetName = target.firstTarget.name;
 
-    // Get the main group
-    const mainGroup = xcodeProject.getFirstProject().firstProject.mainGroup;
+    // Find the main group for the target
+    const project = xcodeProject.getFirstProject().firstProject;
+    const mainGroupId = project.mainGroup;
+    const groups = xcodeProject.hash.project.objects['PBXGroup'];
+
+    // Find the target's source group
+    let targetGroupKey = null;
+    for (const [key, group] of Object.entries(groups)) {
+      if (group && typeof group === 'object' && group.name === targetName) {
+        targetGroupKey = key;
+        break;
+      }
+      // Also check path for groups without explicit name
+      if (group && typeof group === 'object' && group.path === targetName) {
+        targetGroupKey = key;
+        break;
+      }
+    }
 
     // Add source files to the project
     for (const file of NATIVE_MODULE_FILES) {
@@ -77,18 +93,18 @@ function withPitchDetector(config) {
       // Check if file is already in project
       const fileRefSection = xcodeProject.pbxFileReferenceSection();
       const existingFile = Object.values(fileRefSection).find(
-        (ref) => ref.path === file || ref.name === file
+        (ref) => ref && typeof ref === 'object' && (ref.path === file || ref.name === file)
       );
 
       if (!existingFile) {
-        // Add file based on type
-        if (file.endsWith('.swift')) {
-          xcodeProject.addSourceFile(filePath, null, groupName);
-          console.log(`[PitchDetector] Added ${file} to Xcode project`);
-        } else if (file.endsWith('.m')) {
-          xcodeProject.addSourceFile(filePath, null, groupName);
-          console.log(`[PitchDetector] Added ${file} to Xcode project`);
+        // Add file to project - use target group if found, otherwise no group
+        if (targetGroupKey) {
+          xcodeProject.addSourceFile(filePath, { target: target.uuid }, targetGroupKey);
+        } else {
+          // Fallback: add without specifying group
+          xcodeProject.addSourceFile(filePath, { target: target.uuid });
         }
+        console.log(`[PitchDetector] Added ${file} to Xcode project`);
       } else {
         console.log(`[PitchDetector] ${file} already in Xcode project`);
       }
