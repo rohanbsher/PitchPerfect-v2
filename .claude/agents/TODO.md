@@ -8,10 +8,7 @@ _None currently_
 
 ## Pending
 
-- [ ] Commit App.tsx navigation integration
-- [ ] Run `npm install` to regenerate package-lock.json
-- [ ] Verify all tests pass with `npm test`
-- [ ] Build iOS app to verify native module integration
+- [ ] Build iOS app to verify native module integration (`npm run ios`)
 
 ## Completed
 
@@ -22,6 +19,10 @@ _None currently_
 - [x] Remove worktrees and clean up branches
 - [x] Install parallel-claude globally
 - [x] Set up .claude/ multi-agent infrastructure
+- [x] Commit App.tsx navigation integration
+- [x] Run `npm install` to regenerate package-lock.json
+- [x] Verify all tests pass (199 tests passing)
+- [x] Add coverage/ to .gitignore
 
 ## Blocked
 
