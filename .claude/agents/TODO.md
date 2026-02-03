@@ -8,7 +8,7 @@ _None currently_
 
 ## Pending
 
-- [ ] Build iOS app to verify native module integration (`npm run ios`)
+_None currently_
 
 ## Completed
 
@@ -23,6 +23,8 @@ _None currently_
 - [x] Run `npm install` to regenerate package-lock.json
 - [x] Verify all tests pass (199 tests passing)
 - [x] Add coverage/ to .gitignore
+- [x] Build iOS app - native module integration verified
+- [x] Fix config plugin Xcode group lookup bug
 
 ## Blocked
 
