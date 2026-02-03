@@ -17,6 +17,10 @@ import {
 } from '../types';
 
 interface SessionState {
+  // Hydration state (for async storage loading)
+  _hasHydrated: boolean;
+  _setHasHydrated: (value: boolean) => void;
+
   // Data
   progress: UserProgress;
   settings: UserSettings;
@@ -39,6 +43,10 @@ interface SessionState {
 export const useSessionStore = create<SessionState>()(
   persist(
     (set, get) => ({
+      // Hydration state - starts false, set to true after AsyncStorage loads
+      _hasHydrated: false,
+      _setHasHydrated: (value: boolean) => set({ _hasHydrated: value }),
+
       // Initial state
       progress: DEFAULT_USER_PROGRESS,
       settings: DEFAULT_USER_SETTINGS,
@@ -182,11 +190,22 @@ export const useSessionStore = create<SessionState>()(
     {
       name: 'pitchperfect-session',
       storage: createJSONStorage(() => AsyncStorage),
+      onRehydrateStorage: () => (state) => {
+        // Called when hydration completes (success or failure)
+        state?._setHasHydrated(true);
+      },
+      partialize: (state) => ({
+        // Don't persist hydration state - it's runtime only
+        progress: state.progress,
+        settings: state.settings,
+      }),
     }
   )
 );
 
 // Selectors for common use cases
+export const selectHasHydrated = (state: SessionState) => state._hasHydrated;
+
 export const selectCurrentStreak = (state: SessionState) =>
   state.progress.streak.current;
 
@@ -197,7 +216,7 @@ export const selectVocalRange = (state: SessionState) =>
   state.progress.vocalRange;
 
 export const selectHasCompletedOnboarding = (state: SessionState) =>
-  state.settings.hasCompletedOnboarding;
+  state.settings.hasCompletedOnboarding === true; // Strict boolean check
 
 export const selectPianoVolume = (state: SessionState) =>
   state.settings.pianoVolume;

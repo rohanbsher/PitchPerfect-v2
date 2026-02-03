@@ -8,7 +8,7 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text, View } from 'react-native';
+import { Text, View, ActivityIndicator } from 'react-native';
 
 import {
   HomeScreen,
@@ -17,7 +17,11 @@ import {
   ProgressScreen,
   SettingsScreen,
 } from '../screens';
-import { useSessionStore } from '../stores';
+import {
+  useSessionStore,
+  selectHasHydrated,
+  selectHasCompletedOnboarding,
+} from '../stores';
 
 // Stack param list
 export type RootStackParamList = {
@@ -100,11 +104,31 @@ function RangeCheckScreen() {
   );
 }
 
-export function AppNavigator() {
-  // Use strict boolean comparison to handle undefined/null during hydration
-  const hasCompletedOnboarding = useSessionStore(
-    (state) => Boolean(state.settings?.hasCompletedOnboarding)
+// Loading screen shown during store hydration
+function LoadingScreen() {
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: '#111827',
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
+    >
+      <ActivityIndicator size="large" color="#10B981" />
+    </View>
   );
+}
+
+export function AppNavigator() {
+  const hasHydrated = useSessionStore(selectHasHydrated);
+  const hasCompletedOnboarding = useSessionStore(selectHasCompletedOnboarding);
+
+  // Wait for AsyncStorage to load before deciding which screen to show
+  // This prevents flash of onboarding for returning users
+  if (!hasHydrated) {
+    return <LoadingScreen />;
+  }
 
   return (
     <NavigationContainer>

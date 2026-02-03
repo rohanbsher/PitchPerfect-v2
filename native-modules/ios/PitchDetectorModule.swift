@@ -47,7 +47,7 @@ class PitchDetectorModule: RCTEventEmitter {
       // Use .default mode instead of .measurement for better audio playback quality
       // .measurement mode optimizes for analysis but degrades playback
       let session = AVAudioSession.sharedInstance()
-      try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+      try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
       try session.setActive(true)
 
       // Create audio engine
