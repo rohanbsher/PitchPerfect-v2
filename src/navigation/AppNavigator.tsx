@@ -17,7 +17,7 @@ import {
   ProgressScreen,
   SettingsScreen,
 } from '../screens';
-import { useSessionStore, selectHasCompletedOnboarding } from '../stores';
+import { useSessionStore } from '../stores';
 
 // Stack param list
 export type RootStackParamList = {
@@ -101,7 +101,10 @@ function RangeCheckScreen() {
 }
 
 export function AppNavigator() {
-  const hasCompletedOnboarding = useSessionStore(selectHasCompletedOnboarding);
+  // Use strict boolean comparison to handle undefined/null during hydration
+  const hasCompletedOnboarding = useSessionStore(
+    (state) => Boolean(state.settings?.hasCompletedOnboarding)
+  );
 
   return (
     <NavigationContainer>
